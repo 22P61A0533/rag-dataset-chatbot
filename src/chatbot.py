@@ -1,3 +1,4 @@
+
 import os
 
 from dotenv import load_dotenv
@@ -6,16 +7,28 @@ from groq import Groq
 from retrieval import retrieve_documents
 
 
-# Load API key
+# Step 1: Load API key
 load_dotenv()
 
 api_key = os.getenv("GROQ_API_KEY")
 
+
+# Step 2: Read API key from Streamlit Cloud Secrets if needed
 if not api_key:
-    raise ValueError("GROQ_API_KEY not found in .env file")
+    try:
+        import streamlit as st
+        api_key = st.secrets["GROQ_API_KEY"]
+    except Exception:
+        api_key = None
 
 
-# Connect to Groq
+if not api_key:
+    raise ValueError(
+        "GROQ_API_KEY not found. Configure it in .env or Streamlit Secrets."
+    )
+
+
+# Step 3: Connect to Groq
 client = Groq(api_key=api_key)
 
 
@@ -178,7 +191,7 @@ def ask_chatbot_with_sources(question, model_name=MODEL_NAME):
             "sources": sources
         }
 
-    # Generate answer using selected model
+    # Generate the final answer
     answer = generate_answer(
         question,
         context,

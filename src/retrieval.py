@@ -7,22 +7,61 @@ import chromadb
 from document_processor import load_documents
 
 
-# Step 1: Load the embedding model
-model = SentenceTransformer("all-MiniLM-L6-v2")
-
-
-# Step 2: Connect to ChromaDB
-client = chromadb.PersistentClient(path="vector_db/chroma_db")
-collection = client.get_collection(name="college_faq")
-
-
-# Step 3: Load all FAQ documents
+# Step 1: Load documents
 documents = load_documents()
 
 print("Total documents:", len(documents))
 
 
-# Step 4: Create the keyword search model
+# Step 2: Load the embedding model
+model = SentenceTransformer("all-MiniLM-L6-v2")
+
+
+# Step 3: Connect to ChromaDB
+client = chromadb.PersistentClient(path="vector_db/chroma_db")
+
+collection = client.get_or_create_collection(
+    name="college_faq",
+    metadata={"hnsw:space": "cosine"}
+)
+
+
+# Step 4: Automatically populate the database if empty
+if collection.count() == 0:
+
+    print("Initializing FAQ vector database...")
+
+    embeddings = model.encode(
+        documents,
+        convert_to_numpy=True,
+        show_progress_bar=True,
+        normalize_embeddings=True
+    )
+
+    ids = [f"faq_{i}" for i in range(len(documents))]
+
+    metadatas = [
+        {
+            "source": "college_faq.csv",
+            "record_number": i
+        }
+        for i in range(len(documents))
+    ]
+
+    collection.upsert(
+        ids=ids,
+        documents=documents,
+        embeddings=embeddings.tolist(),
+        metadatas=metadatas
+    )
+
+    print("FAQ vector database initialized successfully!")
+
+
+print("Total records in database:", collection.count())
+
+
+# Step 5: Create the keyword search model
 vectorizer = TfidfVectorizer(
     lowercase=True,
     stop_words="english"
@@ -31,7 +70,7 @@ vectorizer = TfidfVectorizer(
 document_vectors = vectorizer.fit_transform(documents)
 
 
-# Step 5: Create the hybrid retrieval function
+# Step 6: Create the hybrid retrieval function
 def retrieve_documents(question, top_k=10):
 
     # A. Convert the question into an embedding
@@ -125,7 +164,7 @@ def retrieve_documents(question, top_k=10):
     }
 
 
-# Step 6: Test retrieval
+# Step 7: Test retrieval
 if __name__ == "__main__":
 
     user_question = input("Ask your question: ")
