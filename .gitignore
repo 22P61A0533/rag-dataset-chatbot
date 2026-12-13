@@ -1,0 +1,14 @@
+venv/
+__pycache__/
+*.pyc
+
+.env
+
+vector_db/chroma_db/
+vector_db/embeddings.npy
+
+uploaded_data/
+
+.streamlit/secrets.toml
+
+.DS_Store
